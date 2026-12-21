@@ -24,6 +24,21 @@
   #balken{width:200px;height:3px;background:#d3cdc4;border-radius:3px;overflow:hidden}
   #balken i{display:block;height:100%;width:0;background:#1d1c1a;transition:width .2s}
   #ring{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border:2px solid rgba(255,255,255,.95);border-radius:50%;box-shadow:0 0 10px rgba(0,0,0,.3);pointer-events:none;opacity:0;transition:opacity .2s}
+  #karte{position:fixed;left:12px;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 62px);width:150px;border-radius:14px;overflow:hidden;box-shadow:0 8px 26px rgba(0,0,0,.25);border:2px solid rgba(255,255,255,.85);display:none;background:#eee;cursor:pointer}
+  @media (max-width:600px){#karte{width:96px}}
+  #karte img{display:block;width:100%}
+  #punkt{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#e8a33c;border:2px solid #fff;box-shadow:0 0 6px rgba(0,0,0,.5)}
+  #kegel{position:absolute;width:0;height:0;margin:-24px 0 0 -12px;border-left:12px solid transparent;border-right:12px solid transparent;border-bottom:24px solid rgba(232,163,60,.5);transform-origin:50% 100%}
+  #raumBtn{position:fixed;right:14px;top:max(14px,env(safe-area-inset-top));display:none;border:0;border-radius:999px;padding:10px 16px;font:600 14px/1 -apple-system,sans-serif;background:var(--glas);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 6px 20px rgba(0,0,0,.18);color:var(--text);cursor:pointer}
+  #raum{position:fixed;left:16px;top:calc(max(14px,env(safe-area-inset-top)) + 50px);display:none;padding:6px 12px;border-radius:999px;background:rgba(20,20,20,.5);color:#fff;font-size:13px;font-weight:500;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+  #raum:empty{visibility:hidden}
+  #blatt{position:fixed;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;padding:14px 16px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:rgba(250,248,245,.94);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:0 -10px 40px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);z-index:20}
+  #blatt.an{transform:none}
+  #blatt h3{margin:6px 0 8px;font-size:12px;font-weight:600;text-transform:uppercase;color:#8a8478}
+  #blatt .reihe{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-bottom:10px}
+  #blatt button{border:0;border-radius:14px;padding:11px 12px;text-align:left;font:500 15px/1.2 -apple-system,sans-serif;background:#fff;color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.08);cursor:pointer}
+  #blatt button.hier{background:#1d1c1a;color:#fff}
+  .schild{position:fixed;left:0;top:0;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.9);color:#1d1c1a;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25);display:none;transform:translate(-50%,-50%);font-family:-apple-system,sans-serif}
 </style>
 <script>
 window.zeigFehler = t => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:12px;right:12px;top:40%;padding:14px;border-radius:14px;background:rgba(0,0,0,.75);color:#fff;font:14px -apple-system,sans-serif;z-index:99;text-align:center'; d.textContent = t; document.body.appendChild(d); };
@@ -44,6 +59,10 @@ addEventListener('unhandledrejection', e => window.zeigFehler && zeigFehler('Feh
 <div id="kopf"><h1>Villa Ouled Chamekh · Mahdia</h1><p>Entwurf Alliance Architecture · 3D-Modell</p></div>
 <div id="hinweis"></div>
 <div id="ring"></div>
+<div id="raum"></div>
+<button id="raumBtn">Räume</button>
+<div id="karte"><img src="bilder/grundriss.jpg" alt=""><div id="kegel"></div><div id="punkt"></div></div>
+<div id="blatt"></div>
 <div id="leiste">
   <button data-v="strasse" class="an">Straße</button>
   <button data-v="puppenhaus">Von oben</button>
@@ -78,7 +97,9 @@ renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 400);
-const fovPassen = () => { const a = innerWidth / innerHeight; camera.fov = a < 1 ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(30)) / a * 0.78)) : 50; camera.updateProjectionMatrix(); };
+let modus = 'strasse', flug = null;
+const gehFov = () => { camera.fov = innerWidth < innerHeight ? 84 : 66; camera.updateProjectionMatrix(); };
+const fovPassen = () => { if (modus === 'rundgang') return gehFov(); const a = innerWidth / innerHeight; camera.fov = a < 1 ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(30)) / a * 0.78)) : 50; camera.updateProjectionMatrix(); };
 fovPassen();
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
@@ -119,7 +140,9 @@ new RGBELoader(laden).load('himmel.hdr', t => {
   scene.environmentRotation.y = scene.backgroundRotation.y = THREE.MathUtils.degToRad(-200);
 });
 
-const gruppen = {};      // Sammlungsname -> Objekte
+const gruppen = {};
+const tueren = [], alleMeshes = [];
+const TUER_AUF = { Tor: -1.75, Haustuer: 1.65, Turm: 1.65, Dach: 1.65 };      // Sammlungsname -> Objekte
 const boeden = [];       // begehbare Flächen
 const abendLichter = new THREE.Group(); scene.add(abendLichter); abendLichter.visible = false;
 const draco = new DRACOLoader().setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
@@ -154,6 +177,9 @@ new GLTFLoader(laden).setDRACOLoader(draco).load(leicht ? 'villa_handy.glb' : 'v
   for (const [x, y] of [[200, 620], [200, 800], [260, 975], [480, 780], [595, 1000], [860, 650], [860, 800], [790, 1000], [520, 1250], [900, 1400], [545, 1470], [195, 1240]]) {
     const l = new THREE.PointLight(0xffd2a1, 2.2, 5.5, 1.5); l.position.set((550 - x) / 100, 3.6, (815 - y) / 100); scene.add(l);
   }
+  for (const n of ['Tor', 'Haustuer', 'Turm', 'Dach']) { const o = g.scene.getObjectByName('Tuer_' + n); if (o) tueren.push({ o, r0: o.rotation.y, w: 0, auf: TUER_AUF[n] }); }
+  for (const [x, y, h] of [[250, 85, 2.6], [82, 280, 4.2], [300, 435, 6.4]]) { const l = new THREE.PointLight(0xffd2a1, 2.5, 6, 1.5); l.position.copy(P(x, y, h)); scene.add(l); }
+  alleMeshes.push(g.scene);
   const el = document.getElementById('laden'); el.style.opacity = 0; setTimeout(() => el.remove(), 700);
   zeige('strasse', true);
 });
@@ -166,10 +192,11 @@ const ANS = {
   rundgang:   { p: P(380, 645, 2.35), t: P(300, 740, 2.2), dach: true, gehen: true },
   dach:       { p: P(1000, 1560, 5.85), t: P(250, 300, 6.2), dach: true },
 };
-let modus = 'strasse', flug = null;
 function setDach(an) { for (const k of ['Dach', 'Turm_oben']) (gruppen[k] || []).forEach(o => o.visible = an); }
 function setNachbarn(an) { (gruppen['Nachbarn'] || []).forEach(o => o.visible = an); }
 function zeige(k, sofort = false) {
+  if (k === 'rundgang') { rundgangStart(); return; }
+  if (modus === 'rundgang') rundgangEnde();
   modus = k; const a = ANS[k];
   document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('an', b.dataset.v === k));
   setDach(a.dach); setNachbarn(k !== 'puppenhaus');
@@ -192,31 +219,275 @@ function zeigeHinweis(t) {
 }
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => zeige(b.dataset.v));
 
-// ---------- Rundgang: auf den Boden tippen ----------
+// ---------- Rundgang: Laufwege wie bei Immobilien-Rundgängen ----------
+// Knoten: [Plan-x cm, Plan-y cm, Bodenhöhe m, Name]
+const N = {
+  strasse: [535, -170, 0.15, 'Straße'], vorhof: [535, 180, 0.30, 'Vorhof'], garage: [880, 300, 0.30, 'Garage'],
+  eingang: [530, 470, 0.75, 'Eingang'], diele: [490, 760, 0.75, ''], wohnen: [360, 820, 0.75, 'Wohnzimmer'],
+  essen: [440, 985, 0.75, 'Essbereich'], flur1: [595, 820, 0.75, ''], kueche: [710, 740, 0.75, 'Küche'],
+  flur2: [595, 1000, 0.75, ''], bad1: [720, 960, 0.75, 'Bad'], flur3: [595, 1130, 0.75, ''], bad2: [715, 1100, 0.75, 'Bad 2'],
+  halle: [560, 1255, 0.75, ''], sz1: [770, 1262, 0.75, 'Schlafzimmer 1'], sz2: [662, 1372, 0.75, 'Schlafzimmer 2'],
+  sz3: [300, 1225, 0.75, 'Schlafzimmer 3'], treppe: [430, 85, 0.30, 'Treppenhaus'], dachtuer: [300, 435, 4.2, ''],
+  dach1: [520, 600, 4.2, 'Dachterrasse'], dach2: [700, 1000, 4.2, ''],
+};
+// Blickziel bei Ankunft (Plan-x, Plan-y)
+const B = {
+  strasse: [535, 300], vorhof: [530, 640], garage: [300, 150], eingang: [530, 900], wohnen: [60, 700], essen: [150, 975],
+  kueche: [1000, 640], bad1: [920, 975], bad2: [920, 1090], sz1: [990, 1430], sz2: [555, 1540], sz3: [120, 1220],
+  treppe: [300, 85], dachtuer: [600, 440], dach1: [900, 1100], dach2: [950, 1150], halle: [560, 1500],
+};
+const NICK = { bad1: -0.38, bad2: -0.38, sz1: -0.25, sz2: -0.3, sz3: -0.22, kueche: -0.22 };
+const GRUPPEN = [['Draußen', ['strasse', 'vorhof', 'garage']], ['Erdgeschoss', ['eingang', 'wohnen', 'essen', 'kueche', 'bad1', 'bad2', 'sz1', 'sz2', 'sz3']], ['Turm & Dach', ['treppe', 'dach1']]];
+const ST = 4.05 / 24, treppenWeg = [[402, 85, 0.15]];
+for (let i = 1; i <= 11; i++) treppenWeg.push([407.5 - 25 * i, 82, 0.15 + i * ST]);
+treppenWeg.push([72, 82, 0.15 + 11 * ST]);
+for (let i = 12; i <= 20; i++) treppenWeg.push([82, 154 + 28 * (i - 12), 0.15 + i * ST]);
+treppenWeg.push([82, 440, 0.15 + 20 * ST]);
+for (let i = 21; i <= 24; i++) treppenWeg.push([152.5 + 25 * (i - 21), 435, 0.15 + i * ST]);
+// Kanten: [a, b, Zwischenpunkte] – Türöffnungen laut Bauplan-Skript
+const K = [
+  ['strasse', 'vorhof', [[535, 0, 0.25]]], ['vorhof', 'garage', [[650, 120], [760, 120]]], ['vorhof', 'eingang', [[530, 320, 0.30], [530, 375, 0.75]]],
+  ['vorhof', 'treppe', []], ['eingang', 'diele', [[530, 640]]], ['diele', 'essen', [[465, 900]]], ['essen', 'wohnen', [[395, 955], [370, 900]]],
+  ['diele', 'flur1', []], ['flur1', 'kueche', [[625, 815], [665, 815]]], ['flur1', 'flur2', []], ['flur2', 'bad1', [[625, 937], [700, 937]]],
+  ['flur2', 'flur3', []], ['flur3', 'bad2', [[625, 1132], [700, 1132]]], ['flur3', 'halle', []],
+  ['halle', 'sz1', [[700, 1255], [745, 1258]]], ['halle', 'sz2', [[655, 1300]]], ['halle', 'sz3', [[385, 1260]]],
+  ['treppe', 'dachtuer', treppenWeg], ['dachtuer', 'dach1', [[402, 440, 4.2], [480, 440, 4.2]]], ['dach1', 'dach2', []],
+];
+const AUGE = 1.6;
+const knotenPos = k => P(N[k][0], N[k][1], N[k][2] + AUGE);
+const nachbarn = {};
+for (const [a, b, w] of K) {
+  const pa = N[a], pb = N[b];
+  const punkte = w.map(q => [q[0], q[1], q[2] ?? pa[2]]);
+  const weg = [pa, ...punkte, pb].map(q => P(q[0], q[1], q[2] + AUGE));
+  let l = 0; for (let i = 1; i < weg.length; i++) l += weg[i].distanceTo(weg[i - 1]);
+  (nachbarn[a] ||= []).push({ z: b, weg, l }); (nachbarn[b] ||= []).push({ z: a, weg: [...weg].reverse(), l });
+}
+function route(von, nach) {     // Dijkstra
+  const d = { [von]: 0 }, vor = {}, offen = new Set(Object.keys(N));
+  while (offen.size) {
+    let u = null; for (const k of offen) if (d[k] !== undefined && (u === null || d[k] < d[u])) u = k;
+    if (u === null || u === nach) break; offen.delete(u);
+    for (const e of nachbarn[u] || []) { const nd = d[u] + e.l; if (d[e.z] === undefined || nd < d[e.z]) { d[e.z] = nd; vor[e.z] = { u, e }; } }
+  }
+  if (d[nach] === undefined) return null;
+  const teile = []; for (let k = nach; k !== von; k = vor[k].u) teile.unshift(vor[k].e);
+  const pts = [knotenPos(von)]; for (const e of teile) pts.push(...e.weg.slice(1));
+  return pts;
+}
+
+// Blick: eigenes Umschauen (wie Street View) statt Orbit
+let zielNick = -0.12, dreh = null, gier = 0, nick = -0.05, ziehen = null, hier = 'eingang', gang = null, sichtFov = null;
+camera.rotation.order = 'YXZ';
+const blickSetzen = () => { camera.rotation.set(nick, gier, 0); };
+const blickAus = v => { gier = Math.atan2(-v.x, -v.z); nick = Math.asin(THREE.MathUtils.clamp(v.y / v.length(), -1, 1)); };
+
+// Ringe am Boden
+const ringGeo = new THREE.RingGeometry(0.24, 0.32, 48), scheibeGeo = new THREE.CircleGeometry(0.24, 48);
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
+const scheibeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, depthWrite: false });
+const ringe = new THREE.Group(); ringe.visible = false; scene.add(ringe);
+const schilder = {};
+for (const k in N) {
+  const g = new THREE.Group(); g.position.copy(P(N[k][0], N[k][1], N[k][2] + 0.03)); g.rotation.x = -Math.PI / 2; g.userData.knoten = k;
+  const r = new THREE.Mesh(ringGeo, ringMat), sch = new THREE.Mesh(scheibeGeo, scheibeMat); r.userData.knoten = sch.userData.knoten = k; r.renderOrder = sch.renderOrder = 2;
+  g.add(r, sch); ringe.add(g);
+  if (N[k][3]) { const d = document.createElement('div'); d.className = 'schild'; d.textContent = N[k][3]; d.onclick = () => geheZu(k); document.body.appendChild(d); schilder[k] = d; }
+}
+
+function rundgangStart() {
+  modus = 'rundgang';
+  document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('an', b.dataset.v === 'rundgang'));
+  setDach(true); setNachbarn(true); controls.enabled = false; flug = null;
+  for (const id of ['karte', 'raumBtn', 'raum']) document.getElementById(id).style.display = 'block';
+  ringe.visible = true; gehFov();
+  // vom aktuellen Standpunkt zum Eingang schweben, Blick zur Haustür
+  hier = 'eingang'; const ziel = knotenPos('eingang');
+  const p0 = camera.position.clone(), q0 = camera.quaternion.clone();
+  gier = 0; nick = -0.1; blickSetzen(); const q1 = camera.quaternion.clone();
+  camera.position.copy(p0); camera.quaternion.copy(q0);
+  gang = { schweben: true, p0, p1: ziel, q0, q1, s: performance.now(), d: 1600, ende: 'eingang' };
+  raumAnzeigen('eingang');
+  zeigeHinweis('Ringe oder Namen antippen = hingehen · ziehen = umschauen');
+}
+function rundgangEnde() {
+  cursor.visible = false;
+  controls.enabled = true; ringe.visible = false; gang = null;
+  for (const id of ['karte', 'raumBtn', 'raum']) document.getElementById(id).style.display = 'none';
+  for (const k in schilder) schilder[k].style.display = 'none';
+  document.getElementById('blatt').classList.remove('an');
+  modus = '';  fovPassen();
+  const v = new THREE.Vector3(); camera.getWorldDirection(v); controls.target.copy(camera.position).add(v);
+}
+function raumAnzeigen(k) {
+  let name = N[k][3];
+  if (!name) name = { diele: 'Diele', flur1: 'Flur', flur2: 'Flur', flur3: 'Flur', halle: 'Flur', dachtuer: 'Treppenhaus oben', dach2: 'Dachterrasse' }[k] || '';
+  document.getElementById('raum').textContent = name;
+}
+function geheZu(k) {
+  if (modus !== 'rundgang' || k === hier && !gang) return;
+  const von = gang && !gang.schweben ? naechster(camera.position) : hier;
+  const pts = gang && !gang.schweben ? [camera.position.clone(), ...route(von, k)] : route(von, k);
+  if (!pts) return;
+  document.getElementById('blatt').classList.remove('an');
+  if (pts.length < 2 || pts[0].distanceTo(pts[pts.length - 1]) < 0.05) { hier = k; return; }
+  const kurve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+  const l = kurve.getLength();
+  const bz = B[k] ? P(B[k][0], B[k][1], 0) : null, zp = pts[pts.length - 1];
+  const gEnde = bz ? Math.atan2(-(bz.x - zp.x), -(bz.z - zp.z)) : null;
+  gang = { kurve, l, s: performance.now(), d: THREE.MathUtils.clamp(l / 2.2, 0.9, 11) * 1000, ende: k, gEnde, nEnde: NICK[k] ?? -0.12 };
+  raumAnzeigen(k);
+}
+function naechster(v, nurEbene) {
+  let best = null, bd = 1e9;
+  for (const k in N) {
+    const p = knotenPos(k); if (nurEbene !== undefined && Math.abs(p.y - nurEbene) > 1.5) continue;
+    const d = Math.hypot(p.x - v.x, p.z - v.z) + Math.abs(p.y - v.y) * 0.3; if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}
+const weich = u => u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+const tmpV = new THREE.Vector3(), tmpW = new THREE.Vector3();
+let letzt = performance.now();
+const glatt = (k, dt) => 1 - Math.exp(-k * dt);
+function rundgangSchritt() {
+  const jetzt = performance.now(), dt = Math.min(0.5, (jetzt - letzt) / 1000); letzt = jetzt;
+  if (gang && gang.schweben) {
+    const u = weich(Math.min(1, (jetzt - gang.s) / gang.d));
+    camera.position.lerpVectors(gang.p0, gang.p1, u); camera.quaternion.slerpQuaternions(gang.q0, gang.q1, u);
+    if (u >= 1) { gang = null; blickSetzen(); }
+  } else if (gang) {
+    const roh = Math.min(1, (jetzt - gang.s) / gang.d), u = weich(roh);
+    gang.kurve.getPointAt(u, camera.position);
+    const vor = gang.kurve.getPointAt(Math.min(1, u + 0.6 / gang.l), tmpV).sub(camera.position);
+    if (vor.lengthSq() > 1e-6) {
+      let zg = Math.atan2(-vor.x, -vor.z);
+      if (gang.gEnde !== null) { const w = THREE.MathUtils.smoothstep(u, 0.45, 0.95); let de = gang.gEnde - zg; de = Math.atan2(Math.sin(de), Math.cos(de)); zg += de * w; }
+      let dg = zg - gier; dg = Math.atan2(Math.sin(dg), Math.cos(dg));
+      gier += dg * glatt(roh > 0.9 ? 14 : 7, dt);
+      const zn = THREE.MathUtils.clamp(Math.atan2(vor.y, Math.hypot(vor.x, vor.z)) * 0.6, -0.4, 0.4); nick += (zn - nick) * glatt(6, dt);
+    }
+    blickSetzen();
+    if (roh >= 1) { hier = gang.ende; dreh = gang.gEnde ?? gier; zielNick = gang.nEnde; gang = null; }
+  } else if (dreh !== null && !ziehen) {
+    let d = dreh - gier; d = Math.atan2(Math.sin(d), Math.cos(d)); gier += d * glatt(9, dt); nick += (zielNick - nick) * glatt(9, dt); blickSetzen();
+    if (Math.abs(d) < 0.003 && Math.abs(zielNick - nick) < 0.003) dreh = null;
+  }
+  tuerenSchritt();
+  // Ringe: nur in der Nähe und auf derselben Ebene
+  const cp = camera.position;
+  for (const g of ringe.children) {
+    const k = g.userData.knoten, p = g.position;
+    const d = Math.hypot(p.x - cp.x, p.z - cp.z), dy = cp.y - AUGE - p.y;
+    g.visible = k !== hier && d < 11 && Math.abs(dy) < 1.2;
+    g.scale.setScalar(gang ? 0.0001 : 1);
+  }
+  // Schilder nur für direkt erreichbare, benannte Räume
+  const nah = new Set((nachbarn[hier] || []).map(e => e.z));
+  for (const k in schilder) {
+    const d = schilder[k]; let an = !gang && nah.has(k);
+    if (an) {
+      tmpW.copy(knotenPos(k)); tmpW.y -= 0.5; tmpW.project(camera);
+      an = tmpW.z < 1 && Math.abs(tmpW.x) < 0.95 && Math.abs(tmpW.y) < 0.9;
+      if (an) d.style.left = (tmpW.x + 1) / 2 * innerWidth + 'px', d.style.top = (1 - tmpW.y) / 2 * innerHeight + 'px';
+    }
+    d.style.display = an ? 'block' : 'none';
+  }
+  // Mini-Grundriss
+  const karte = document.getElementById('karte'), w = karte.clientWidth, h = karte.clientHeight;
+  const px = (cp.x + 6.9375) / 13.875 * w, py = (9.55 + cp.z) / 18.5 * h;
+  for (const id of ['punkt', 'kegel']) { const e = document.getElementById(id); e.style.left = px + 'px'; e.style.top = py + 'px'; }
+  document.getElementById('kegel').style.transform = `rotate(${-gier}rad)`;
+}
+let tLetzt = performance.now();
+function tuerenSchritt() {
+  const jetzt = performance.now(), dt = Math.min(0.5, (jetzt - tLetzt) / 1000); tLetzt = jetzt;
+  const cp = camera.position, wp = new THREE.Vector3();
+  for (const t of tueren) {
+    t.o.getWorldPosition(wp);
+    const nah = modus === 'rundgang' && Math.hypot(wp.x - cp.x, wp.z - cp.z) < 3.6 && Math.abs(cp.y - wp.y - 1.5) < 2.5;
+    t.w += ((nah ? 1 : 0) - t.w) * glatt(3.5, dt);
+    t.o.rotation.y = t.r0 + t.auf * weich(t.w);
+  }
+}
+
+// Ziehen = umschauen, Mausrad/Zwei Finger = zoomen
+const zeiger = new Map(); let pinch = null;
+const cursor = new THREE.Mesh(new THREE.RingGeometry(0.26, 0.31, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false }));
+cursor.add(new THREE.Mesh(new THREE.CircleGeometry(0.26, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.15, depthWrite: false })));
+cursor.rotation.x = -Math.PI / 2; cursor.visible = false; cursor.renderOrder = 3; scene.add(cursor);
+let cursorZeit = 0;
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', e => {
+  zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (modus !== 'rundgang') return;
+  if (zeiger.size === 2) { const [a, b] = [...zeiger.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), f: camera.fov }; ziehen = null; return; }
+  dreh = null; ziehen = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() };
+});
+cv.addEventListener('pointermove', e => {
+  if (zeiger.has(e.pointerId)) zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (modus !== 'rundgang') return;
+  if (pinch && zeiger.size === 2) { const [a, b] = [...zeiger.values()]; camera.fov = THREE.MathUtils.clamp(pinch.f * pinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), 30, 95); camera.updateProjectionMatrix(); return; }
+  if (e.pointerType === 'mouse' && !ziehen && performance.now() - cursorZeit > 60) {
+    cursorZeit = performance.now();
+    maus.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(maus, camera);
+    const h = ray.intersectObjects(boeden, false)[0];
+    cursor.visible = !!(h && h.face.normal.y > 0.5 && !gang && Math.abs(h.point.y + AUGE - camera.position.y) < 1.3);
+    if (cursor.visible) cursor.position.copy(h.point).setY(h.point.y + 0.02);
+  }
+  if (!ziehen || gang && gang.schweben) return;
+  const k = camera.fov / innerHeight * Math.PI / 180 * 1.1;
+  gier += (e.clientX - ziehen.x) * k; nick = THREE.MathUtils.clamp(nick + (e.clientY - ziehen.y) * k, -1.3, 1.3);
+  ziehen.x = e.clientX; ziehen.y = e.clientY; if (!gang) blickSetzen();
+});
+const loslassen = e => { zeiger.delete(e.pointerId); if (zeiger.size < 2) pinch = null; };
+cv.addEventListener('pointercancel', loslassen);
+cv.addEventListener('wheel', e => { if (modus !== 'rundgang') return; e.preventDefault(); camera.fov = THREE.MathUtils.clamp(camera.fov + e.deltaY * 0.03, 30, 95); camera.updateProjectionMatrix(); }, { passive: false });
+
 const ray = new THREE.Raycaster(), maus = new THREE.Vector2();
 let down = null;
-renderer.domElement.addEventListener('pointerdown', e => down = { x: e.clientX, y: e.clientY, t: performance.now() });
-renderer.domElement.addEventListener('pointerup', e => {
+cv.addEventListener('pointerdown', e => down = { x: e.clientX, y: e.clientY, t: performance.now() });
+cv.addEventListener('pointerup', e => {
+  loslassen(e);
+  const war = ziehen; ziehen = null;
   if (!down || modus === 'strasse') return;
-  const bewegt = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 400;
+  const bewegt = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 450;
   down = null; if (bewegt) return;
   maus.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
   ray.setFromCamera(maus, camera);
-  const sichtbar = boeden.filter(o => { let v = true; o.traverseAncestors(a => v = v && a.visible); return v && o.visible; });
-  const hit = ray.intersectObjects(sichtbar, false)[0];
-  if (!hit || hit.face.normal.y < 0.5) return;
   const ring = document.getElementById('ring'); ring.style.left = e.clientX + 'px'; ring.style.top = e.clientY + 'px'; ring.style.opacity = 1;
   setTimeout(() => ring.style.opacity = 0, 350);
-  if (modus !== 'rundgang') {   // aus der Außenansicht direkt hineinspringen
-    modus = 'rundgang'; document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('an', b.dataset.v === 'rundgang'));
-    setDach(true); setNachbarn(true);
-    controls.enableZoom = false; controls.enablePan = false; controls.rotateSpeed = -0.35; controls.minDistance = 0.01; controls.maxDistance = 0.2; controls.maxPolarAngle = Math.PI * 0.85;
+  if (modus !== 'rundgang') {   // aus "Von oben"/"Dach": Boden antippen = Rundgang dort beginnen
+    const hit = ray.intersectObjects(boeden.filter(o => { let v = true; o.traverseAncestors(a => v = v && a.visible); return v; }), false)[0];
+    if (!hit) return;
+    const k = naechster(hit.point.clone().setY(hit.point.y + AUGE));
+    rundgangStart(); gang.p1 = knotenPos(k); gang.ende = k; hier = k; raumAnzeigen(k);
+    return;
   }
-  const ziel = hit.point.clone(); ziel.y += 1.6;
-  const blick = controls.target.clone().sub(camera.position); blick.y = 0; blick.normalize();
-  if (modus === 'rundgang' && blick.lengthSq() === 0) blick.set(0, 0, -1);
-  flug = { p0: camera.position.clone(), t0: controls.target.clone(), p1: ziel, t1: ziel.clone().add(blick.multiplyScalar(0.1)), s: performance.now(), d: 900 };
+  if (gang && gang.schweben) return;
+  const treffer = ray.intersectObjects([...alleMeshes, ...(ringe.visible ? ringe.children.filter(g => g.visible) : [])], true);
+  const t = treffer.find(h => h.object.visible !== false && !(h.object.material && h.object.material.transparent && !h.object.userData.knoten));
+  if (!t) return;
+  if (t.object.userData.knoten) { geheZu(t.object.userData.knoten); return; }
+  if (!t.face || t.face.normal.y < 0.5) return;
+  const k = naechster(t.point.clone().setY(t.point.y + AUGE), t.point.y + AUGE);
+  if (k) geheZu(k);
 });
+addEventListener('pointerup', e => zeiger.delete(e.pointerId));
+
+if (location.search.includes('test')) window.rg = { geheZu, route, get hier() { return hier; }, get gang() { return gang || dreh !== null; } };
+// Räume-Blatt und Mini-Grundriss antippen
+document.getElementById('raumBtn').onclick = () => {
+  const b = document.getElementById('blatt');
+  b.innerHTML = GRUPPEN.map(([t, ks]) => `<h3>${t}</h3><div class="reihe">${ks.map(k => `<button data-k="${k}" class="${k === hier ? 'hier' : ''}">${N[k][3]}</button>`).join('')}</div>`).join('');
+  b.querySelectorAll('button').forEach(x => x.onclick = () => geheZu(x.dataset.k));
+  b.classList.toggle('an');
+};
+document.getElementById('karte').onclick = e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  const X = (e.clientX - r.left) / r.width * 13.875 - 6.9375, Z = (e.clientY - r.top) / r.height * 18.5 - 9.55;
+  geheZu(naechster(new THREE.Vector3(X, camera.position.y, Z)));
+};
 
 // ---------- Abend ----------
 let abend = false;
@@ -234,6 +505,8 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight);
 });
 renderer.setAnimationLoop(() => {
+  if (modus === 'rundgang') { rundgangSchritt(); if (composer) composer.render(); else renderer.render(scene, camera); return; }
+  tuerenSchritt();
   if (flug) {
     let u = Math.min(1, (performance.now() - flug.s) / flug.d); u = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     camera.position.lerpVectors(flug.p0, flug.p1, u); controls.target.lerpVectors(flug.t0, flug.t1, u);
