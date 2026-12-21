@@ -168,9 +168,10 @@ function zeige(k, sofort = false) {
   controls.minDistance = a.gehen ? 0.01 : 2; controls.maxDistance = a.gehen ? 0.2 : 60;
   controls.maxPolarAngle = a.gehen ? Math.PI * 0.85 : Math.PI * 0.49;
   let t = a.t.clone();
+  const pos = (!a.gehen && innerWidth < innerHeight) ? t.clone().add(a.p.clone().sub(t).multiplyScalar(1.75)) : a.p.clone();
   if (a.gehen) t = a.p.clone().add(a.t.clone().sub(a.p).normalize().multiplyScalar(0.1));
-  if (sofort) { camera.position.copy(a.p); controls.target.copy(t); }
-  else flug = { p0: camera.position.clone(), t0: controls.target.clone(), p1: a.p.clone(), t1: t, s: performance.now(), d: 1400 };
+  if (sofort) { camera.position.copy(pos); controls.target.copy(t); }
+  else flug = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: t, s: performance.now(), d: 1400 };
   zeigeHinweis(a.gehen ? 'Auf den Boden tippen = dorthin gehen · ziehen = umschauen' : k === 'puppenhaus' ? 'Ziehen = drehen · zwei Finger = zoomen' : '');
 }
 let hTimer;
