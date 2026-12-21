@@ -25,6 +25,11 @@
   #balken i{display:block;height:100%;width:0;background:#1d1c1a;transition:width .2s}
   #ring{position:fixed;width:46px;height:46px;margin:-23px 0 0 -23px;border:2px solid rgba(255,255,255,.95);border-radius:50%;box-shadow:0 0 10px rgba(0,0,0,.3);pointer-events:none;opacity:0;transition:opacity .2s}
 </style>
+<script>
+window.zeigFehler = t => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:12px;right:12px;top:40%;padding:14px;border-radius:14px;background:rgba(0,0,0,.75);color:#fff;font:14px -apple-system,sans-serif;z-index:99;text-align:center'; d.textContent = t; document.body.appendChild(d); };
+addEventListener('error', e => window.zeigFehler && zeigFehler('Fehler: ' + (e.message || e)));
+addEventListener('unhandledrejection', e => window.zeigFehler && zeigFehler('Fehler: ' + (e.reason && e.reason.message || e.reason)));
+</script>
 <script type="importmap">
 {"imports":{
  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -60,14 +65,16 @@ import { N8AOPass } from 'n8ao';
 
 const handy = matchMedia('(pointer:coarse)').matches;
 const schnell = location.search.includes('schnell');
+const leicht = handy || location.search.includes('leicht');
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, handy ? 1.75 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, leicht ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.85;
 document.body.appendChild(renderer.domElement);
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); zeigFehler('Die Grafik des Geräts ist überlastet – bitte Seite neu laden.'); });
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 400);
@@ -83,20 +90,23 @@ const sonnenRichtung = new THREE.Vector3(Math.cos(el) * Math.cos(az), Math.sin(e
 const sonne = new THREE.DirectionalLight(0xfff1df, 4.2);
 sonne.position.copy(sonnenRichtung).multiplyScalar(40);
 sonne.castShadow = true;
-sonne.shadow.mapSize.set(schnell ? 1024 : handy ? 2048 : 4096, schnell ? 1024 : handy ? 2048 : 4096);
+sonne.shadow.mapSize.set(schnell ? 1024 : leicht ? 2048 : 4096, schnell ? 1024 : leicht ? 2048 : 4096);
 Object.assign(sonne.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 100 });
 sonne.shadow.bias = -0.0004; sonne.shadow.normalBias = 0.03;
 scene.add(sonne, sonne.target);
 
 // Post-Processing: Umgebungsverschattung (N8AO)
+let composer = null;
+if (!leicht) {
 const rt = new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: schnell ? 0 : 4 });
-const composer = new EffectComposer(renderer, rt);
+composer = new EffectComposer(renderer, rt);
 composer.addPass(new RenderPass(scene, camera));
 const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
 ao.configuration.aoRadius = 1.2; ao.configuration.distanceFalloff = 0.6; ao.configuration.intensity = 2.2;
-ao.configuration.halfRes = handy; ao.setQualityMode(handy ? 'Low' : 'Medium');
+ao.setQualityMode('Medium');
 if (!schnell) composer.addPass(ao);
 composer.addPass(new OutputPass());
+}
 
 const laden = new THREE.LoadingManager();
 laden.onProgress = (u, a, b) => document.querySelector('#balken i').style.width = (a / b * 100) + '%';
@@ -113,7 +123,7 @@ const gruppen = {};      // Sammlungsname -> Objekte
 const boeden = [];       // begehbare Flächen
 const abendLichter = new THREE.Group(); scene.add(abendLichter); abendLichter.visible = false;
 const draco = new DRACOLoader().setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.7/');
-new GLTFLoader(laden).setDRACOLoader(draco).load('villa.glb', g => {
+new GLTFLoader(laden).setDRACOLoader(draco).load(leicht ? 'villa_handy.glb' : 'villa.glb', g => {
   g.scene.traverse(o => {
     const gr = o.userData.gruppe || (o.parent && o.parent.userData.gruppe);
     if (gr) (gruppen[gr] ||= []).push(o);
@@ -221,7 +231,7 @@ document.getElementById('bAbend').onclick = e => {
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight; fovPassen();
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight); if (composer) composer.setSize(innerWidth, innerHeight);
 });
 renderer.setAnimationLoop(() => {
   if (flug) {
@@ -230,7 +240,7 @@ renderer.setAnimationLoop(() => {
     if (u >= 1) flug = null;
   }
   controls.update();
-  composer.render();
+  if (composer) composer.render(); else renderer.render(scene, camera);
 });
 </script>
 </body>
