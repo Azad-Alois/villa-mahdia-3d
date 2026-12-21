@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Villa Ouled Chamekh – Bilder</title>
+<meta name="robots" content="noindex,nofollow">
+<style>
+html,body{margin:0;height:100%;background:#0e0e0e;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#band{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+#band::-webkit-scrollbar{display:none}
+figure{flex:0 0 100%;height:100%;margin:0;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}
+img{max-width:100%;max-height:calc(100% - 70px);object-fit:contain}
+figcaption{margin-top:14px;font-size:15px;opacity:.85}
+#kopf{position:fixed;top:max(12px,env(safe-area-inset-top));left:16px;right:16px;display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600;z-index:2}
+#kopf a{color:#fff;text-decoration:none;background:rgba(255,255,255,.14);padding:9px 14px;border-radius:999px;font-weight:500;font-size:14px}
+#zahl{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:13px;opacity:.6}
+.pfeil{position:fixed;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.12);border:0;color:#fff;font-size:26px;width:46px;height:46px;border-radius:50%;cursor:pointer}
+@media (pointer:coarse){.pfeil{display:none}}
+</style></head><body>
+<div id="kopf"><span>Villa Ouled Chamekh · Mahdia</span><a href="./">3D-Rundgang</a></div>
+<div id="band"></div>
+<button class="pfeil" style="left:12px" onclick="geh(-1)">‹</button>
+<button class="pfeil" style="right:12px" onclick="geh(1)">›</button>
+<div id="zahl"></div>
+<script>
+const B=[['strasse','Straßenansicht'],['eck','Ansicht von der Ecke'],['abend','Abendstimmung'],['puppenhaus','Ohne Dach – alle Räume'],['grundriss','Grundriss eingerichtet'],['wohnzimmer','Wohn- und Essbereich'],['kueche','Küche mit Insel'],['dach','Dachterrasse']];
+const band=document.getElementById('band');
+band.innerHTML=B.map(([d,t])=>`<figure><img src="bilder/${d}.jpg" alt="${t}" loading="lazy"><figcaption>${t}</figcaption></figure>`).join('');
+const idx=()=>Math.round(band.scrollLeft/band.clientWidth);
+const zeig=()=>document.getElementById('zahl').textContent=(idx()+1)+' / '+B.length;
+band.addEventListener('scroll',zeig);zeig();
+function geh(r){band.scrollTo({left:(idx()+r)*band.clientWidth,behavior:'smooth'})}
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')geh(1);if(e.key==='ArrowLeft')geh(-1)});
+</script></body></html>
