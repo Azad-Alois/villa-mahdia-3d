@@ -71,7 +71,7 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 400);
-const fovPassen = () => { const a = innerWidth / innerHeight; camera.fov = a < 1 ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(30)) / a * 0.62)) : 50; camera.updateProjectionMatrix(); };
+const fovPassen = () => { const a = innerWidth / innerHeight; camera.fov = a < 1 ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(30)) / a * 0.78)) : 50; camera.updateProjectionMatrix(); };
 fovPassen();
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
@@ -168,7 +168,7 @@ function zeige(k, sofort = false) {
   controls.minDistance = a.gehen ? 0.01 : 2; controls.maxDistance = a.gehen ? 0.2 : 60;
   controls.maxPolarAngle = a.gehen ? Math.PI * 0.85 : Math.PI * 0.49;
   let t = a.t.clone();
-  const pos = (!a.gehen && innerWidth < innerHeight) ? t.clone().add(a.p.clone().sub(t).multiplyScalar(1.75)) : a.p.clone();
+  const pos = (!a.gehen && innerWidth < innerHeight) ? t.clone().add(a.p.clone().sub(t).multiplyScalar(1.3)) : a.p.clone();
   if (a.gehen) t = a.p.clone().add(a.t.clone().sub(a.p).normalize().multiplyScalar(0.1));
   if (sofort) { camera.position.copy(pos); controls.target.copy(t); }
   else flug = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: t, s: performance.now(), d: 1400 };
